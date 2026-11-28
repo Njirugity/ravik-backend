@@ -20,6 +20,7 @@ public interface UserRepository extends JpaRepository<Users, UUID> {
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
 
+    /** The staff list. The project owner (system OWNER role) is the account holder, not staff, so it is left out. */
     @Query(
             value = """
                 SELECT new net.ravik_cms.ravik_backend.users.UserDetailsProjection(
@@ -31,6 +32,8 @@ public interface UserRepository extends JpaRepository<Users, UUID> {
                 WHERE m.project.id = :projectId
                 AND (:role IS NULL OR r.name = :role)
                 AND (:jobTitle IS NULL OR j.title = :jobTitle)
+                AND (r IS NULL OR NOT (r.name = 'OWNER'
+                     AND r.roleType = net.ravik_cms.ravik_backend.common.enums.RoleType.SYSTEM))
                 AND (
                        :search IS NULL OR LOWER(u.userName) LIKE LOWER(CONCAT('%', :search, '%'))
                      )
@@ -44,6 +47,8 @@ public interface UserRepository extends JpaRepository<Users, UUID> {
                 WHERE m.project.id = :projectId
                 AND (:role IS NULL OR r.name = :role)
                 AND (:jobTitle IS NULL OR j.title = :jobTitle)
+                AND (r IS NULL OR NOT (r.name = 'OWNER'
+                     AND r.roleType = net.ravik_cms.ravik_backend.common.enums.RoleType.SYSTEM))
                 AND (
                        :search IS NULL OR LOWER(u.userName) LIKE LOWER(CONCAT('%', :search, '%'))
                      )

@@ -1,6 +1,7 @@
 package net.ravik_cms.ravik_backend.expenseCategory.controller;
 
 import lombok.RequiredArgsConstructor;
+import net.ravik_cms.ravik_backend.authorization.Operation;
 import net.ravik_cms.ravik_backend.authorization.RequirePermission;
 import net.ravik_cms.ravik_backend.expenseCategory.dto.CreateExpenseCategoryDto;
 import net.ravik_cms.ravik_backend.expenseCategory.dto.ExpenseCategoryInfoProjection;
@@ -20,7 +21,7 @@ import java.util.UUID;
 public class ExpenseCategoryController {
     private final ExpenseCategoryService expenseCategoryService;
 
-    @RequirePermission("CREATE_EXPENSE")
+    @RequirePermission("CREATE_EXPENSE_CATEGORY")
     @PostMapping("/{project_id}")
     public ResponseEntity<?> addExpenseCategory(@PathVariable UUID project_id,
                                                  @RequestBody CreateExpenseCategoryDto request) {
@@ -28,7 +29,8 @@ public class ExpenseCategoryController {
         return ResponseEntity.ok().build();
     }
 
-    @RequirePermission("READ_EXPENSE")
+    // Also read as a dropdown when recording an expense.
+    @RequirePermission(value = {"READ_EXPENSE_CATEGORY", "READ_EXPENSE", "CREATE_EXPENSE"}, operation = Operation.OR)
     @GetMapping("/{project_id}")
     public ResponseEntity<Page<ExpenseCategoryInfoProjection>> getExpenseCategories(
             @PathVariable UUID project_id,
@@ -38,14 +40,14 @@ public class ExpenseCategoryController {
         return ResponseEntity.ok(body);
     }
 
-    @RequirePermission("UPDATE_EXPENSE")
+    @RequirePermission("UPDATE_EXPENSE_CATEGORY")
     @PatchMapping("/{id}")
     public ResponseEntity<?> updateExpenseCategory(@PathVariable Long id, @RequestBody UpdateExpenseCategoryDto request) {
         expenseCategoryService.updateExpenseCategory(id, request);
         return ResponseEntity.ok().build();
     }
 
-    @RequirePermission("DELETE_EXPENSE")
+    @RequirePermission("DELETE_EXPENSE_CATEGORY")
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteExpenseCategory(@PathVariable Long id) {
         expenseCategoryService.deleteExpenseCategory(id);

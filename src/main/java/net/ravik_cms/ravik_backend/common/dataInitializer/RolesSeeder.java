@@ -41,14 +41,14 @@ public class RolesSeeder {
                 crud("PROJECT"), crud("USER"), WAGES
         ));
         createRole("ACCOUNTANT", projects, RoleType.SYSTEM, permissions(
-                List.of("READ_PROJECT", "READ_PHASE", "READ_MILESTONE", "READ_SCHEDULE", "READ_MATERIALS_REPORT"),
+                List.of("READ_PROJECT", "READ_PHASE", "READ_MILESTONE", "READ_SCHEDULE", "READ_CALENDAR", "READ_MATERIALS_REPORT"),
                 crud("USER"), WAGES,
-                crud("BUDGET"), crud("PAYMENT"), crud("PAYOUT"), crud("INCOME"), crud("EXPENSE"), crud("ACCOUNT")
+                crud("BUDGET"), crud("PAYMENT"), crud("PAYOUT"), crud("INCOME"), crud("EXPENSE"), crud("EXPENSE_CATEGORY"), crud("ACCOUNT")
         ));
         createRole("ADMIN", projects, RoleType.SYSTEM, permissions(
                 List.of("READ_PROJECT", "READ_PHASE", "READ_MILESTONE", "UPLOAD_FILE", "READ_FILE"),
                 crud("USER"), WAGES,
-                crud("ATTENDANCE"), crud("LABOUR")
+                crud("ATTENDANCE"), crud("LABOUR"), crud("JOB_TITLE")
         ));
     }
 

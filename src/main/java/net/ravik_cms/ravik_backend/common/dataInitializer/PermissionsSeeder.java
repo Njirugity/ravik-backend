@@ -12,6 +12,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -19,6 +21,18 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class PermissionsSeeder implements CommandLineRunner {
+    /**
+     * Resources that used to borrow another resource's permissions. A role that held the old
+     * permission is given the new one the first time it is created, so splitting them out
+     * doesn't take access away from existing roles.
+     */
+    private static final Map<String, String> SPLIT_FROM = Map.of(
+            "JOB_TITLE", "LABOUR",
+            "CALENDAR", "SCHEDULE",
+            "EXPENSE_CATEGORY", "EXPENSE"
+    );
+    private static final List<String> VERBS = List.of("CREATE_", "READ_", "UPDATE_", "DELETE_");
+
     private final PermissionsRepository permissionsRepository;
     private final RolesRepository rolesRepository;
 
@@ -34,6 +48,7 @@ public class PermissionsSeeder implements CommandLineRunner {
             }
         }
         grantToExistingOwners(created);
+        grantSplitPermissions(created);
         log.info("Permissions seeded successfully");
     }
 
@@ -49,6 +64,25 @@ public class PermissionsSeeder implements CommandLineRunner {
         for (Roles owner : rolesRepository.findAllByName("OWNER")) {
             owner.getPermissions().addAll(created);
             rolesRepository.save(owner);
+        }
+    }
+
+    private void grantSplitPermissions(Set<Permissions> created){
+        for (Permissions permission : created) {
+            String name = permission.getName();
+            for (String verb : VERBS) {
+                if (!name.startsWith(verb)) {
+                    continue;
+                }
+                String oldResource = SPLIT_FROM.get(name.substring(verb.length()));
+                if (oldResource == null) {
+                    continue;
+                }
+                for (Roles role : rolesRepository.findDistinctByPermissions_Name(verb + oldResource)) {
+                    role.getPermissions().add(permission);
+                    rolesRepository.save(role);
+                }
+            }
         }
     }
 }

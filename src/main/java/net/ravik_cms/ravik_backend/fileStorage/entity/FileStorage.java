@@ -8,6 +8,7 @@ import lombok.Setter;
 import net.ravik_cms.ravik_backend.common.baseEntities.BaseEntity;
 import net.ravik_cms.ravik_backend.common.enums.DeletionStatus;
 import net.ravik_cms.ravik_backend.milestones.entity.Milestones;
+import net.ravik_cms.ravik_backend.payment.entity.Payment;
 import net.ravik_cms.ravik_backend.projects.entity.Projects;
 
 import java.time.LocalDateTime;
@@ -33,6 +34,10 @@ public class FileStorage extends BaseEntity {
     @ManyToOne
     @JoinColumn(name = "project_id")
     private Projects project;
+    /** Set only when this file is a payment receipt. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_id")
+    private Payment payment;
     @Enumerated(EnumType.STRING)
     private DeletionStatus deletionStatus = DeletionStatus.NOT_DELETED;
 }

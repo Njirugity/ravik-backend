@@ -7,12 +7,15 @@ import net.ravik_cms.ravik_backend.common.enums.DeletionStatus;
 import net.ravik_cms.ravik_backend.common.enums.EquipmentCategory;
 import net.ravik_cms.ravik_backend.common.enums.PaymentCategory;
 import net.ravik_cms.ravik_backend.common.enums.PaymentStatus;
+import net.ravik_cms.ravik_backend.common.exception.EmptyResourceException;
 import net.ravik_cms.ravik_backend.common.exception.ResourceNotFoundException;
 import net.ravik_cms.ravik_backend.common.utils.PaymentStatusCalculator;
 import net.ravik_cms.ravik_backend.equipmentsPayout.entity.EquipmentsPayout;
 import net.ravik_cms.ravik_backend.equipmentsPayout.repository.EquipmentsPayoutRepository;
 import net.ravik_cms.ravik_backend.expense.entity.Expenses;
 import net.ravik_cms.ravik_backend.expense.repository.ExpenseRepository;
+import net.ravik_cms.ravik_backend.fileStorage.dtos.FileStorageResponseDto;
+import net.ravik_cms.ravik_backend.fileStorage.service.FileMetadataPersistenceService;
 import net.ravik_cms.ravik_backend.labourPayout.entity.LabourPayout;
 import net.ravik_cms.ravik_backend.labourPayout.repository.LabourPayoutRepository;
 import net.ravik_cms.ravik_backend.materials.entity.MaterialDelivered;
@@ -33,11 +36,14 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -52,9 +58,10 @@ public class PaymentService {
     private final AccountAccessGuard accountAccessGuard;
     private final ExpenseRepository expenseRepository;
     private final MaterialDeliveredRepository materialDeliveredRepository;
+    private final FileMetadataPersistenceService fileService;
 
     @Transactional
-    public void addPayment(UUID projectId, CreatePaymentDto request) {
+    public void addPayment(UUID projectId, CreatePaymentDto request, List<MultipartFile> receipts) {
         Projects project = projectsRepository.findById(projectId).orElseThrow(() ->
                 new ResourceNotFoundException("Project not found"));
         Payment payment = paymentMapper.toEntity(request);
@@ -69,16 +76,45 @@ public class PaymentService {
                     .orElseThrow(() -> new ResourceNotFoundException("Delivered material not found"));
         }
         applyToPayout(payment, request.getPaymentCategory(), request.getReferenceId(), request.getAmount());
-        paymentRepository.save(payment);
+        Payment saved = paymentRepository.save(payment);
+        // Last on purpose: if a receipt is rejected, the payment and payout changes roll back with it.
+        List<MultipartFile> files = withoutBlankParts(receipts);
+        if (!files.isEmpty()) {
+            fileService.uploadToPayment(saved, files);
+        }
+    }
+
+    @Transactional
+    public List<FileStorageResponseDto> addReceipts(UUID paymentId, List<MultipartFile> receipts) {
+        Payment payment = paymentRepository.findById(paymentId).orElseThrow(() ->
+                new ResourceNotFoundException("Payment not found"));
+        List<MultipartFile> files = withoutBlankParts(receipts);
+        if (files.isEmpty()) {
+            throw new EmptyResourceException("At least one receipt is required");
+        }
+        return fileService.uploadToPayment(payment, files);
+    }
+
+    /** Browsers send a nameless, empty part when a file input is left blank; that means "no receipt". */
+    private static List<MultipartFile> withoutBlankParts(List<MultipartFile> files) {
+        if (files == null) {
+            return List.of();
+        }
+        return files.stream()
+                .filter(file -> !file.isEmpty() || StringUtils.hasText(file.getOriginalFilename()))
+                .toList();
     }
 
     public Page<PaymentInfoProjection> getAllPayments(
             UUID projectId, PaymentCategory category, PaymentStatus status, LocalDate datePaid, Pageable pageable) {
-        return paymentRepository.findAllByProjectId(projectId, category, status, datePaid, pageable)
-                .map(this::enrichWithPayoutAmounts);
+        Page<PaymentInfoProjection> payments =
+                paymentRepository.findAllByProjectId(projectId, category, status, datePaid, pageable);
+        Map<UUID, List<FileStorageResponseDto>> receipts = fileService.listPaymentReceipts(
+                payments.map(PaymentInfoProjection::id).getContent());
+        return payments.map(payment -> enrich(payment, receipts.getOrDefault(payment.id(), List.of())));
     }
 
-    private PaymentInfoProjection enrichWithPayoutAmounts(PaymentInfoProjection payment) {
+    private PaymentInfoProjection enrich(PaymentInfoProjection payment, List<FileStorageResponseDto> receipts) {
         double totalAmount = 0d;
         double paidAmount = 0d;
         switch (payment.paymentCategory()) {
@@ -122,7 +158,7 @@ public class PaymentService {
         return new PaymentInfoProjection(
                 payment.id(), payment.datePaid(), payment.payee(), payment.amount(), payment.paymentCategory(),
                 payment.referenceId(), payment.referenceCode(), payment.projectId(), payment.accountId(),
-                payment.paymentStatus(), payment.transactionCode(), totalAmount, paidAmount);
+                payment.paymentStatus(), payment.transactionCode(), totalAmount, paidAmount, receipts);
     }
 
     public Page<PayoutSummaryProjection> getAllPayouts(
@@ -170,6 +206,7 @@ public class PaymentService {
         Payment payment = paymentRepository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException("Payment not found"));
         applyToPayout(payment, payment.getPaymentCategory(), payment.getReferenceId(), -payment.getAmount());
+        fileService.detachFromPayment(id);
         paymentRepository.delete(payment);
     }
 

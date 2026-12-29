@@ -13,6 +13,7 @@ import net.ravik_cms.ravik_backend.fileStorage.service.FileMetadataPersistenceSe
 import net.ravik_cms.ravik_backend.fileStorage.service.FileStorageService;
 import net.ravik_cms.ravik_backend.milestones.entity.Milestones;
 import net.ravik_cms.ravik_backend.milestones.repository.MilestonesRepository;
+import net.ravik_cms.ravik_backend.payment.entity.Payment;
 import net.ravik_cms.ravik_backend.projects.entity.Projects;
 import net.ravik_cms.ravik_backend.projects.repository.ProjectsRepository;
 import org.springframework.core.io.Resource;
@@ -23,9 +24,12 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -98,8 +102,47 @@ public class FileMetadataPersistenceServiceImpl implements FileMetadataPersisten
     }
 
     @Override
+    @Transactional
+    public List<FileStorageResponseDto> uploadToPayment(Payment payment, List<MultipartFile> files){
+        // Check them all first, so a bad file doesn't leave earlier ones behind in storage.
+        files.forEach(this::validate);
+        Projects project = payment.getProject();
+        String keyPrefix = "project/" + project.getId() + "/payment/" + payment.getId();
+        List<FileStorageResponseDto> docs = new ArrayList<>();
+        for(MultipartFile f : files){
+            FileStorage doc = newDocument(f);
+            doc.setProject(project);
+            doc.setPayment(payment);
+            docs.add(save(doc, keyPrefix, f));
+        }
+        return docs;
+    }
+
+    @Override
+    public Map<UUID, List<FileStorageResponseDto>> listPaymentReceipts(Collection<UUID> paymentIds){
+        if(paymentIds.isEmpty()){
+            return Map.of();
+        }
+        return fileStorageRepository.findByPaymentIdInAndDeletionStatusOrderByUploadedAt(paymentIds,
+                        DeletionStatus.NOT_DELETED).stream()
+                .collect(Collectors.groupingBy(file -> file.getPayment().getId(),
+                        Collectors.mapping(fileStorageMapper::toResponse, Collectors.toList())));
+    }
+
+    @Override
+    @Transactional
+    public void detachFromPayment(UUID paymentId){
+        List<FileStorage> receipts = fileStorageRepository.findByPaymentId(paymentId);
+        for(FileStorage receipt : receipts){
+            receipt.setDeletionStatus(DeletionStatus.DELETED);
+            receipt.setPayment(null);
+        }
+        fileStorageRepository.saveAll(receipts);
+    }
+
+    @Override
     public List<FileStorageResponseDto> listProjectFiles(UUID projectId){
-        return fileStorageRepository.findByProjectIdAndDeletionStatusOrderByUploadedAt(projectId,
+        return fileStorageRepository.findByProjectIdAndPaymentIsNullAndDeletionStatusOrderByUploadedAt(projectId,
                         DeletionStatus.NOT_DELETED).stream()
                 .map(fileStorageMapper::toResponse).toList();
     }

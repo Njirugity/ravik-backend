@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -31,7 +30,6 @@ import java.util.Optional;
 @Service
 public class PasswordResetServiceImpl implements PasswordResetService {
     private static final Logger log = LoggerFactory.getLogger(PasswordResetServiceImpl.class);
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final PasswordResetOtpRepository otpRepository;
@@ -83,7 +81,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
         otpRepository.deleteAllUnusedForUser(user.getId());
 
-        String otp = generateOtp();
+        String otp = OtpGenerator.generate(otpLength);
         PasswordResetOtp record = new PasswordResetOtp();
         record.setUserId(user.getId());
         record.setOtp(otp);
@@ -152,6 +150,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
         passwordPolicy.validate(newPassword);
         user.setPassword(passwordEncoder.encode(newPassword));
+        // The reset code went to this address, so it proves ownership just as a verification code would.
+        user.setEmailVerificationPending(false);
         userRepository.save(user);
 
         record.setUsedAt(Instant.now());
@@ -169,11 +169,5 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             throw new InvalidOtpException("This code has expired. Please request a new one.");
         }
         return record;
-    }
-
-    private String generateOtp() {
-        int bound = (int) Math.pow(10, otpLength);
-        int value = SECURE_RANDOM.nextInt(bound);
-        return String.format("%0" + otpLength + "d", value);
     }
 }

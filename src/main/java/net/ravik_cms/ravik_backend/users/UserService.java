@@ -60,12 +60,27 @@ public class UserService {
     }
 
     /**
-     * Create a management level user
+     * Self-registration: same as {@link #addClient}, but the account can't log in until its email
+     * is verified. The caller sends the code once this has committed.
+     * @param clientToAdd user dto for creating a client
+     * @return client dto object
+     */
+    @Transactional
+    public ClientDto registerClient(CreateClientDto clientToAdd){
+        return createClient(clientToAdd, true);
+    }
+
+    /**
+     * Create a management level user who can log in immediately, without verifying their email
      * @param clientToAdd user dto for creating a client
      * @return client dto object
      */
     @Transactional
     public ClientDto addClient(CreateClientDto clientToAdd){
+        return createClient(clientToAdd, false);
+    }
+
+    private ClientDto createClient(CreateClientDto clientToAdd, boolean emailVerificationPending){
         if (userRepository.findByUserName(clientToAdd.getUserName()).isPresent()) {
             throw new UserAlreadyExistsException("Username already taken");
         }
@@ -76,6 +91,7 @@ public class UserService {
         Users newUser = userMapper.fromCreateClient(clientToAdd);
         newUser.setEmail(email);
         newUser.setPassword(encoder.encode(newUser.getPassword()));
+        newUser.setEmailVerificationPending(emailVerificationPending);
         newUser = userRepository.save(newUser);
 
         Client client = new Client();

@@ -10,9 +10,13 @@ import net.ravik_cms.ravik_backend.authentication.dto.ForgotPasswordRequest;
 import net.ravik_cms.ravik_backend.authentication.dto.LoginRequest;
 import net.ravik_cms.ravik_backend.authentication.dto.LoginResponse;
 import net.ravik_cms.ravik_backend.authentication.dto.RefreshRequest;
+import net.ravik_cms.ravik_backend.authentication.dto.RegisterResponse;
+import net.ravik_cms.ravik_backend.authentication.dto.ResendVerificationRequest;
+import net.ravik_cms.ravik_backend.authentication.dto.ResendVerificationResponse;
 import net.ravik_cms.ravik_backend.authentication.dto.ResetPasswordRequest;
 import net.ravik_cms.ravik_backend.authentication.dto.ValidateOtpRequest;
 import net.ravik_cms.ravik_backend.authentication.service.AuthService;
+import net.ravik_cms.ravik_backend.authentication.service.EmailVerificationService;
 import net.ravik_cms.ravik_backend.authentication.service.PasswordResetService;
 import net.ravik_cms.ravik_backend.authorization.UserProjectContext;
 import net.ravik_cms.ravik_backend.common.response.ApiMessageResponse;
@@ -31,10 +35,11 @@ public class AuthController {
     private final UserService userService;
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
+    private final EmailVerificationService emailVerificationService;
     private final UserProjectContext userProjectContext;
 
     @PostMapping("/login")
-    @Operation(summary = "Log in", description = "Authenticates credentials and returns an access token, a refresh token, and the access token's lifetime in seconds.")
+    @Operation(summary = "Log in", description = "Authenticates credentials and returns an access token, a refresh token, and the access token's lifetime in seconds. Returns 403 if the credentials are right but the email hasn't been verified yet.")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request){
         return ResponseEntity.ok(authService.login(request));
     }
@@ -53,9 +58,28 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ClientDto> registerClient (@Valid @RequestBody CreateClientDto client){
-        ClientDto body = userService.addClient(client);
-        return ResponseEntity.ok(body);
+    @Operation(summary = "Register", description = "Creates an account and emails it a verification code. The account can't log in until the code is confirmed via /verify-email. verificationEmailSent is false if the email could not be sent; the client should then offer /resend-verification, which is not rate-limited after a failed send.")
+    public ResponseEntity<RegisterResponse> registerClient (@Valid @RequestBody CreateClientDto client){
+        ClientDto body = userService.registerClient(client);
+        boolean sent = emailVerificationService.sendCode(body.getEmail());
+        return ResponseEntity.ok(new RegisterResponse(body, sent));
+    }
+
+    @PostMapping("/verify-email")
+    @Operation(summary = "Verify a newly registered email", description = "Checks the code emailed by /register or /resend-verification. On success the account can log in.")
+    public ResponseEntity<ApiMessageResponse> verifyEmail(@Valid @RequestBody ValidateOtpRequest request){
+        emailVerificationService.verify(request.email(), request.otp());
+        return ResponseEntity.ok(ApiMessageResponse.of("Email verified. You can now log in", HttpStatus.OK.value()));
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "Resend the email verification code", description = "Emails a new code, replacing the previous one. Always returns 200, but sends nothing if the account is unknown, already verified, or was sent a code in the last minute. emailSent is false only when a send was attempted and failed, in which case an immediate retry is allowed.")
+    public ResponseEntity<ResendVerificationResponse> resendVerification(@Valid @RequestBody ResendVerificationRequest request){
+        boolean sent = emailVerificationService.sendCode(request.email());
+        String message = sent
+                ? "If that account is awaiting verification, a code has been sent to its email"
+                : "We couldn't send the code. Please try again.";
+        return ResponseEntity.ok(ResendVerificationResponse.of(message, HttpStatus.OK.value(), sent));
     }
 
     @GetMapping("/me")

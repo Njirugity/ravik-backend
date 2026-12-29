@@ -72,6 +72,11 @@ public class GlobalExceptionHandler {
         ApiErrors errors = new ApiErrors(e.getMessage(), HttpStatus.UNAUTHORIZED.value(), LocalDate.now());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errors);
     }
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiErrors> emailNotVerifiedException(EmailNotVerifiedException e){
+        ApiErrors errors = new ApiErrors(e.getMessage(), HttpStatus.FORBIDDEN.value(), LocalDate.now());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errors);
+    }
     @ExceptionHandler(EmptyResourceException.class)
     public ResponseEntity<ApiErrors> emptyResourceException(EmptyResourceException e){
         ApiErrors errors = new ApiErrors(e.getMessage(), HttpStatus.BAD_REQUEST.value(), LocalDate.now());

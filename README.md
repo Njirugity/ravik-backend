@@ -28,8 +28,10 @@ Then fill in `.env` with real values. It's gitignored — never commit it. Key t
 - `JWT_SECRET` — generate one with `openssl rand -base64 32`
 - `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` — see **Database options** below, it depends on how
   you're running the DB
-- `MAIL_*` — SMTP creds for the forgot-password email flow; can be left blank, forgot-password
-  will just silently not send an email until these are filled in
+- `RESEND_API_KEY` — Resend API key used to send email (verification and forgot-password codes). Can be left blank:
+  the app still starts, but emails fail to send and the error is only logged, so newly registered
+  users can't get the code they need to log in
+- `MAIL_FROM` — sender address; its domain must be verified in Resend
 
 ## Running locally (no Docker)
 
@@ -151,6 +153,19 @@ object under `live-test/`):
 set -a && source .env && set +a
 R2_LIVE_TEST=true ./mvnw test -Dtest='R2*Test'
 ```
+
+### Email verification
+
+Users who sign up through `POST /api/v1/auth/register` must verify their email before they can log in.
+Staff created through `POST /api/v1/staff/{project_id}` and existing accounts don't need to.
+
+1. `POST /api/v1/auth/register` creates the account and emails a 6-digit code, valid for 10 minutes.
+2. `POST /api/v1/auth/verify-email` with `{"email", "otp"}` unlocks the account. It returns 400 with a
+   message if the code is wrong or expired, or after 5 wrong attempts.
+3. `POST /api/v1/auth/login` then works as usual. Before that, it returns 403 when the password is correct.
+
+`POST /api/v1/auth/resend-verification` with `{"email"}` sends a new code, at most once a minute. It
+returns 200 whether or not a code was sent.
 
 ### Payment receipts
 

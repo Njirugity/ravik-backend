@@ -3,6 +3,7 @@ package net.ravik_cms.ravik_backend.authentication.service.impl;
 import net.ravik_cms.ravik_backend.authentication.dto.LoginRequest;
 import net.ravik_cms.ravik_backend.authentication.dto.LoginResponse;
 import net.ravik_cms.ravik_backend.authentication.service.RefreshTokenService;
+import net.ravik_cms.ravik_backend.common.exception.EmailNotVerifiedException;
 import net.ravik_cms.ravik_backend.common.exception.InvalidCredentialsException;
 import net.ravik_cms.ravik_backend.common.jwt.JwtUtils;
 import net.ravik_cms.ravik_backend.common.password.PasswordPolicy;
@@ -31,6 +32,7 @@ class AuthServiceImplLoginTest {
     private AuthenticationManager authenticationManager;
     private UserRepository userRepository;
     private JwtUtils jwtUtils;
+    private RefreshTokenService refreshTokenService;
     private AuthServiceImpl authService;
     private final Users user = new Users();
 
@@ -39,7 +41,7 @@ class AuthServiceImplLoginTest {
         authenticationManager = mock(AuthenticationManager.class);
         userRepository = mock(UserRepository.class);
         jwtUtils = mock(JwtUtils.class);
-        RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+        refreshTokenService = mock(RefreshTokenService.class);
         authService = new AuthServiceImpl(mock(ProjectMembershipRepository.class), authenticationManager, jwtUtils,
                 refreshTokenService, userRepository, mock(PasswordPolicy.class), mock(PasswordEncoder.class));
 
@@ -96,6 +98,28 @@ class AuthServiceImplLoginTest {
 
     @Test
     void wrongPasswordIsInvalidCredentials() {
+        when(userRepository.findByEmailIgnoreCase("admin@ravik.local")).thenReturn(Optional.of(user));
+        acceptPassword("Password123!");
+
+        assertThrows(InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("admin@ravik.local", "wrong")));
+    }
+
+    @Test
+    void unverifiedEmailIsRefusedWithoutIssuingTokens() {
+        user.setEmailVerificationPending(true);
+        when(userRepository.findByEmailIgnoreCase("admin@ravik.local")).thenReturn(Optional.of(user));
+        acceptPassword("Password123!");
+
+        assertThrows(EmailNotVerifiedException.class,
+                () -> authService.login(new LoginRequest("admin@ravik.local", "Password123!")));
+        verify(jwtUtils, never()).generateToken(any(), any());
+        verify(refreshTokenService, never()).issue(any());
+    }
+
+    @Test
+    void wrongPasswordOnUnverifiedAccountDoesNotRevealItsState() {
+        user.setEmailVerificationPending(true);
         when(userRepository.findByEmailIgnoreCase("admin@ravik.local")).thenReturn(Optional.of(user));
         acceptPassword("Password123!");
 

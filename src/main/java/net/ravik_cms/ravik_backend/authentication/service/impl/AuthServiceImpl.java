@@ -7,6 +7,7 @@ import net.ravik_cms.ravik_backend.authentication.dto.LoginResponse;
 import net.ravik_cms.ravik_backend.authentication.dto.RefreshTokenResult;
 import net.ravik_cms.ravik_backend.authentication.service.AuthService;
 import net.ravik_cms.ravik_backend.authentication.service.RefreshTokenService;
+import net.ravik_cms.ravik_backend.common.exception.EmailNotVerifiedException;
 import net.ravik_cms.ravik_backend.common.exception.IncorrectPasswordException;
 import net.ravik_cms.ravik_backend.common.exception.InvalidCredentialsException;
 import net.ravik_cms.ravik_backend.common.exception.InvalidTokenException;
@@ -82,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
      * which remains the principal identity carried in the JWT subject.
      *
      * @throws InvalidCredentialsException if the email/password combination is wrong
+     * @throws EmailNotVerifiedException   if the credentials are right but the email isn't verified
      */
     @Override
     public LoginResponse login(LoginRequest request) {
@@ -94,6 +96,10 @@ public class AuthServiceImpl implements AuthService {
             );
         } catch (AuthenticationException e) {
             throw new InvalidCredentialsException("Invalid credentials");
+        }
+        // Only after the password check, so this never reveals an account's state to someone guessing.
+        if (user.isEmailVerificationPending()) {
+            throw new EmailNotVerifiedException("Please verify your email before logging in");
         }
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
         assert principal != null;

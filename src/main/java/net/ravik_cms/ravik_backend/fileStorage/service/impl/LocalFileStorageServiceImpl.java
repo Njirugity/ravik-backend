@@ -7,7 +7,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -17,7 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.UUID;
 
 @Service
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "local")
@@ -31,8 +29,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
     }
     @Override
     public String store(String keyPrefix, MultipartFile file){
-        String extension = StringUtils.getFilenameExtension(file.getOriginalFilename());
-        String key = keyPrefix + "/" + UUID.randomUUID() + (extension != null ? "." + extension.toLowerCase() : "");
+        String key = FileStorageService.newKey(keyPrefix, file);
         Path target = getSafePath(key);
         try {
             Files.createDirectories(target.getParent());

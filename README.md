@@ -131,6 +131,42 @@ docker compose logs app | grep -iE "ERROR|Caused by:|Exception"
 The last `Caused by:` in a stack trace is usually the real root cause — Spring/Hibernate wrap
 exceptions several layers deep.
 
+## File storage
+
+`STORAGE_TYPE` selects where uploaded files are kept:
+
+| Value | Files go to | Required variables |
+|---|---|---|
+| `local` (default) | Disk, under `STORAGE_LOCAL_ROOT` (`./uploads`) | none |
+| `r2` | Cloudflare R2 | `S3_ENDPOINT_URL`, `R2_ACCESS_TOKEN`, `R2_SECRET_KEY`, `R2_BUCKET_NAME` |
+
+Switching does not move existing files. Both types use the same keys, so copy the contents of
+the local root to the bucket root (keeping the `project/...` paths) before changing the value,
+otherwise files uploaded earlier can't be opened.
+
+To check your R2 credentials against the real bucket (writes, reads and deletes one small
+object under `live-test/`):
+
+```
+set -a && source .env && set +a
+R2_LIVE_TEST=true ./mvnw test -Dtest='R2*Test'
+```
+
+### Payment receipts
+
+Receipts are optional. To record a payment without one, keep sending JSON to
+`POST /api/v1/payments/{project_id}`. To include receipts, send the same URL a multipart request.
+The `payment` part must be typed as `application/json`, and `receipts` can be repeated:
+
+```
+curl -H "Authorization: Bearer $TOKEN" \
+  -F 'payment={"amount":100,"paymentCategory":"EXPENSES","referenceId":"<id>"};type=application/json' \
+  -F 'receipts=@receipt.pdf' \
+  http://localhost:8080/api/v1/payments/<project_id>
+```
+
+Use `POST /api/v1/payments/{id}/receipts` to add receipts to a payment that is already recorded.
+
 ## Profiles summary
 
 | Profile | When | Config file |

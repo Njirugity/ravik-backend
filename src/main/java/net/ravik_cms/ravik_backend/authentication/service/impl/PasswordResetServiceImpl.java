@@ -7,6 +7,7 @@ import net.ravik_cms.ravik_backend.authentication.service.PasswordResetService;
 import net.ravik_cms.ravik_backend.authentication.service.RefreshTokenService;
 import net.ravik_cms.ravik_backend.common.exception.InvalidOtpException;
 import net.ravik_cms.ravik_backend.common.mail.EmailSender;
+import net.ravik_cms.ravik_backend.common.mail.OtpEmailTemplate;
 import net.ravik_cms.ravik_backend.common.password.PasswordPolicy;
 import net.ravik_cms.ravik_backend.users.UserRepository;
 import net.ravik_cms.ravik_backend.users.Users;
@@ -34,6 +35,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordResetOtpRepository otpRepository;
     private final EmailSender emailSender;
+    private final OtpEmailTemplate emailTemplate;
     private final PasswordPolicy passwordPolicy;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
@@ -45,6 +47,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             UserRepository userRepository,
             PasswordResetOtpRepository otpRepository,
             EmailSender emailSender,
+            OtpEmailTemplate emailTemplate,
             PasswordPolicy passwordPolicy,
             PasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
@@ -55,6 +58,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.emailSender = emailSender;
+        this.emailTemplate = emailTemplate;
         this.passwordPolicy = passwordPolicy;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
@@ -90,8 +94,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         otpRepository.save(record);
 
         try {
-            emailSender.send(user.getEmail(), "Your Ravik password reset code",
-                    "Your password reset code is " + otp + ". It expires in " + otpExpiryMinutes + " minutes.");
+            emailSender.send(user.getEmail(), emailTemplate.passwordReset(otp, otpExpiryMinutes));
         } catch (Exception e) {
             log.error("Failed to email password reset OTP to user {}", user.getId(), e);
         }

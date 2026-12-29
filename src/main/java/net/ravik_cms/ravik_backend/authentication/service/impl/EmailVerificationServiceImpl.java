@@ -5,6 +5,7 @@ import net.ravik_cms.ravik_backend.authentication.repository.EmailVerificationOt
 import net.ravik_cms.ravik_backend.authentication.service.EmailVerificationService;
 import net.ravik_cms.ravik_backend.common.exception.InvalidOtpException;
 import net.ravik_cms.ravik_backend.common.mail.EmailSender;
+import net.ravik_cms.ravik_backend.common.mail.OtpEmailTemplate;
 import net.ravik_cms.ravik_backend.users.UserRepository;
 import net.ravik_cms.ravik_backend.users.Users;
 import org.slf4j.Logger;
@@ -29,6 +30,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private final UserRepository userRepository;
     private final EmailVerificationOtpRepository otpRepository;
     private final EmailSender emailSender;
+    private final OtpEmailTemplate emailTemplate;
     private final int otpLength;
     private final long otpExpiryMinutes;
     private final int otpMaxAttempts;
@@ -38,6 +40,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             UserRepository userRepository,
             EmailVerificationOtpRepository otpRepository,
             EmailSender emailSender,
+            OtpEmailTemplate emailTemplate,
             @Value("${app.otp.length}") int otpLength,
             @Value("${app.otp.expiry-minutes}") long otpExpiryMinutes,
             @Value("${app.otp.max-attempts}") int otpMaxAttempts,
@@ -46,6 +49,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.emailSender = emailSender;
+        this.emailTemplate = emailTemplate;
         this.otpLength = otpLength;
         this.otpExpiryMinutes = otpExpiryMinutes;
         this.otpMaxAttempts = otpMaxAttempts;
@@ -75,8 +79,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         otpRepository.save(record);
 
         try {
-            emailSender.send(user.getEmail(), "Verify your Ravik email",
-                    "Your email verification code is " + otp + ". It expires in " + otpExpiryMinutes + " minutes.");
+            emailSender.send(user.getEmail(), emailTemplate.verifyEmail(otp, otpExpiryMinutes));
             return true;
         } catch (Exception e) {
             log.error("Failed to email verification code to user {}", user.getId(), e);

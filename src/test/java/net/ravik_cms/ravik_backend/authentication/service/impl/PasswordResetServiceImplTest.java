@@ -4,6 +4,7 @@ import net.ravik_cms.ravik_backend.authentication.entity.PasswordResetOtp;
 import net.ravik_cms.ravik_backend.authentication.repository.PasswordResetOtpRepository;
 import net.ravik_cms.ravik_backend.authentication.service.RefreshTokenService;
 import net.ravik_cms.ravik_backend.common.mail.EmailSender;
+import net.ravik_cms.ravik_backend.common.mail.OtpEmailTemplate;
 import net.ravik_cms.ravik_backend.common.password.PasswordPolicy;
 import net.ravik_cms.ravik_backend.users.UserRepository;
 import net.ravik_cms.ravik_backend.users.Users;
@@ -24,7 +25,7 @@ class PasswordResetServiceImplTest {
         UserRepository userRepository = mock(UserRepository.class);
         PasswordResetOtpRepository otpRepository = mock(PasswordResetOtpRepository.class);
         PasswordResetServiceImpl service = new PasswordResetServiceImpl(userRepository, otpRepository,
-                mock(EmailSender.class), mock(PasswordPolicy.class), mock(PasswordEncoder.class),
+                mock(EmailSender.class), new OtpEmailTemplate("support@ravik.co.ke"), mock(PasswordPolicy.class), mock(PasswordEncoder.class),
                 mock(RefreshTokenService.class), 6, 10, 5);
         Users user = new Users();
         user.setId(UUID.randomUUID());

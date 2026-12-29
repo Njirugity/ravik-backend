@@ -3,7 +3,9 @@ package net.ravik_cms.ravik_backend.authentication.service.impl;
 import net.ravik_cms.ravik_backend.authentication.entity.EmailVerificationOtp;
 import net.ravik_cms.ravik_backend.authentication.repository.EmailVerificationOtpRepository;
 import net.ravik_cms.ravik_backend.common.exception.InvalidOtpException;
+import net.ravik_cms.ravik_backend.common.mail.EmailMessage;
 import net.ravik_cms.ravik_backend.common.mail.EmailSender;
+import net.ravik_cms.ravik_backend.common.mail.OtpEmailTemplate;
 import net.ravik_cms.ravik_backend.users.UserRepository;
 import net.ravik_cms.ravik_backend.users.Users;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -28,7 +30,8 @@ class EmailVerificationServiceImplTest {
     private final EmailVerificationOtpRepository otpRepository = mock(EmailVerificationOtpRepository.class);
     private final EmailSender emailSender = mock(EmailSender.class);
     private final EmailVerificationServiceImpl service =
-            new EmailVerificationServiceImpl(userRepository, otpRepository, emailSender, 6, 10, 5, 60);
+            new EmailVerificationServiceImpl(userRepository, otpRepository, emailSender,
+                    new OtpEmailTemplate("support@ravik.co.ke"), 6, 10, 5, 60);
     private final Users user = new Users();
 
     @BeforeEach
@@ -50,6 +53,11 @@ class EmailVerificationServiceImplTest {
         return record;
     }
 
+    /** An email whose text and HTML both contain the code. */
+    private static EmailMessage carrying(String otp) {
+        return argThat(m -> m.text().contains(otp) && m.html().contains(otp));
+    }
+
     private EmailVerificationOtp liveCode(int attempts) {
         return existingCode(Instant.now(), Instant.now().plusSeconds(600), attempts);
     }
@@ -62,7 +70,7 @@ class EmailVerificationServiceImplTest {
         verify(otpRepository).save(saved.capture());
         assertTrue(saved.getValue().getOtp().matches("\\d{6}"));
         assertEquals(user.getId(), saved.getValue().getUserId());
-        verify(emailSender).send(eq(EMAIL), any(), contains(saved.getValue().getOtp()));
+        verify(emailSender).send(eq(EMAIL), carrying(saved.getValue().getOtp()));
     }
 
     @Test
@@ -74,7 +82,7 @@ class EmailVerificationServiceImplTest {
         verify(otpRepository).save(record);
         assertEquals(0, record.getAttempts());
         assertTrue(record.getExpiresAt().isAfter(Instant.now()));
-        verify(emailSender).send(eq(EMAIL), any(), any());
+        verify(emailSender).send(eq(EMAIL), any());
     }
 
     @Test
@@ -98,7 +106,7 @@ class EmailVerificationServiceImplTest {
 
     @Test
     void mailFailureIsReportedAndClearsTheCooldown() {
-        doThrow(new MailSendException("down")).when(emailSender).send(any(), any(), any());
+        doThrow(new MailSendException("down")).when(emailSender).send(any(), any());
 
         assertFalse(assertDoesNotThrow(() -> service.sendCode(EMAIL)));
 
@@ -113,7 +121,7 @@ class EmailVerificationServiceImplTest {
 
         assertTrue(service.sendCode(EMAIL));
 
-        verify(emailSender).send(eq(EMAIL), any(), contains(record.getOtp()));
+        verify(emailSender).send(eq(EMAIL), carrying(record.getOtp()));
         assertNotNull(record.getLastSentAt());
     }
 

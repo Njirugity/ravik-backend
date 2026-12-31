@@ -10,6 +10,7 @@ import net.ravik_cms.ravik_backend.common.baseEntities.BaseEntity;
 import net.ravik_cms.ravik_backend.common.enums.ProgressStatus;
 import net.ravik_cms.ravik_backend.locations.entity.Ward;
 import net.ravik_cms.ravik_backend.users.Users;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -49,4 +50,15 @@ public class Projects extends BaseEntity {
     LocalDate forecastEnd;
     LocalDate contractFinish;
     private boolean scheduled = false;
+    /**
+     * Steers onboarding, the dashboard and guidance only; it never restricts features.
+     * Nullable so rows created before the column existed can be told apart and backfilled
+     * (see ManagementModeBackfill).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "management_mode", length = 16)
+    private ManagementMode managementMode;
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean setupGuideDismissed = false;
 }

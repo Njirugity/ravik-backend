@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import net.ravik_cms.ravik_backend.common.enums.ProgressStatus;
+import net.ravik_cms.ravik_backend.projects.entity.ManagementMode;
 import net.ravik_cms.ravik_backend.locations.dto.ProjectLocationDto;
 import net.ravik_cms.ravik_backend.users.ClientDto;
 
@@ -27,4 +28,6 @@ public class ProjectInfoDto {
     private ClientDto client;
     private LocalDate plannedStart;
     private LocalDate contractFinish;
+    private ManagementMode managementMode;
+    private boolean setupGuideDismissed;
 }

@@ -12,6 +12,7 @@ import net.ravik_cms.ravik_backend.memberships.ProjectMembershipRepository;
 import net.ravik_cms.ravik_backend.projects.dtos.ProjectDto;
 import net.ravik_cms.ravik_backend.projects.dtos.ProjectInfoDto;
 import net.ravik_cms.ravik_backend.projects.dtos.ProjectPatchDto;
+import net.ravik_cms.ravik_backend.projects.entity.ManagementMode;
 import net.ravik_cms.ravik_backend.projects.entity.Projects;
 import net.ravik_cms.ravik_backend.projects.mapper.ProjectMapper;
 import net.ravik_cms.ravik_backend.projects.repository.ProjectsRepository;
@@ -39,6 +40,8 @@ public class ProjectServiceImpl implements ProjectService {
         Projects newProject = projectMapper.toProjects(projectDto);
         newProject.setWard(locationService.getWard(projectDto.getWardId()));
         newProject.setClient(client);
+        newProject.setManagementMode(
+                projectDto.getManagementMode() != null ? projectDto.getManagementMode() : ManagementMode.BASIC);
         projectsRepository.save(newProject);
         rolesSeeder.seedDefaultRoles(newProject);
         return newProject;

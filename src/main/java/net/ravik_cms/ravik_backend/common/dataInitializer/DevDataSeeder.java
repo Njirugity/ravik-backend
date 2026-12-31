@@ -32,6 +32,7 @@ import net.ravik_cms.ravik_backend.phase.dtos.CreatePhaseDto;
 import net.ravik_cms.ravik_backend.phase.dtos.PhasesInfoDto;
 import net.ravik_cms.ravik_backend.phase.service.PhasesService;
 import net.ravik_cms.ravik_backend.projects.dtos.ProjectDto;
+import net.ravik_cms.ravik_backend.projects.entity.ManagementMode;
 import net.ravik_cms.ravik_backend.projects.dtos.ProjectInfoDto;
 import net.ravik_cms.ravik_backend.projects.repository.ProjectsRepository;
 import net.ravik_cms.ravik_backend.projects.service.ProjectOrchestrationService;
@@ -144,7 +145,8 @@ public class DevDataSeeder implements CommandLineRunner {
                 .getId();
         ProjectDto dto = new ProjectDto(
                 "Riverside Apartments", "LR-2026-001", wardId, "Along Riverside Drive",
-                "Residential", 2500.0, null, LocalDate.now(), LocalDate.now().plusMonths(3)
+                "Residential", 2500.0, null, LocalDate.now(), LocalDate.now().plusMonths(3),
+                ManagementMode.ADVANCED
         );
         List<CreateBudgetDto> budget = new ArrayList<>();
         CreateBudgetDto labour = new CreateBudgetDto(15000000.0, BudgetCategory.LABOUR);

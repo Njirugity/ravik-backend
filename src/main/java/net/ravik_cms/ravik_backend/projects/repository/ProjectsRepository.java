@@ -12,4 +12,5 @@ import java.util.UUID;
 public interface ProjectsRepository extends JpaRepository<Projects, UUID> {
     Optional <Projects> findByIdAndClientId(UUID id,UUID clientId);
     List<Projects> findAllByClientId(UUID clientId);
+    List<Projects> findAllByManagementModeIsNull();
 }
